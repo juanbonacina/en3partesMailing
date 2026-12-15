@@ -1,7 +1,7 @@
 // ── Elementos del DOM ────────────────────────────────────────────────────────
 const form      = document.getElementById('login-form');
 const submitBtn = document.getElementById('submit-btn');
-const alert     = document.getElementById('alert');
+const alertBox  = document.getElementById('alert');
 const alertText = document.getElementById('alert-text');
 const togglePw  = document.getElementById('toggle-pw');
 const pwInput   = document.getElementById('password');
@@ -25,11 +25,11 @@ togglePw.addEventListener('click', () => {
 // ── Mostrar error ─────────────────────────────────────────────────────────────
 function showError(msg) {
   alertText.textContent = msg;
-  alert.classList.add('visible');
+  alertBox.classList.add('visible');
 }
 
 function hideError() {
-  alert.classList.remove('visible');
+  alertBox.classList.remove('visible');
 }
 
 // ── Submit ────────────────────────────────────────────────────────────────────
@@ -60,8 +60,7 @@ form.addEventListener('submit', async (e) => {
     const data = await res.json();
 
     if (res.ok) {
-      // Redirigir al dashboard (o donde necesites)
-      window.location.href = data.redirect || '/dashboard.html';
+      window.location.href = data.redirect || '/';
     } else {
       showError(data.message || 'Credenciales incorrectas');
     }

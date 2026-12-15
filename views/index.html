@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emailing — En 3 Partes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/index.css" />
+</head>
+<body>
+
+  <!-- ── Topbar ──────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <span class="brand-name">En3Partes</span>
+      <span class="brand-by">powered by Woritco</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-section">Emailing</span>
+    </div>
+
+    <div class="topbar-right">
+      <span class="user-badge" id="user-email">—</span>
+      <form action="/logout" method="POST">
+        <button type="submit" class="logout-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          Cerrar sesión
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Herramienta de emailing</h1>
+        <p class="page-sub">Tus contactos quedan guardados: importá el Excel una vez, organizalos con etiquetas y armá cada campaña desde acá.</p>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="contactos" role="tab">Contactos</button>
+      <button class="tab" data-tab="campana" role="tab">Nueva campaña</button>
+      <button class="tab" data-tab="historial" role="tab">Historial</button>
+    </nav>
+
+    <!-- ════════════════════════ CONTACTOS ════════════════════════ -->
+    <section class="tab-panel" id="tab-contactos">
+
+      <div class="stats-grid">
+        <div class="stat-card"><span class="stat-label">Contactos</span><span class="stat-value" id="stat-total">—</span></div>
+        <div class="stat-card"><span class="stat-label">Nunca contactados</span><span class="stat-value" id="stat-nunca">—</span></div>
+        <div class="stat-card"><span class="stat-label">Ya contactados</span><span class="stat-value success" id="stat-contactados">—</span></div>
+        <div class="stat-card"><span class="stat-label">De baja</span><span class="stat-value danger" id="stat-baja">—</span></div>
+      </div>
+
+      <div class="card">
+        <p class="card-label">Importar contactos desde Excel</p>
+        <div class="actions-row">
+          <label class="btn-file" for="excelInput">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            Elegir Excel
+          </label>
+          <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
+          <span class="file-name" id="file-name-label">Ningún archivo seleccionado</span>
+          <input type="text" class="input" id="import-etiquetas" placeholder="Etiquetas para esta importación (ej: clientes, 2025)" />
+          <button class="btn btn-primary" id="btnImportar" disabled>Importar</button>
+        </div>
+        <p class="hint">
+          Columnas reconocidas: <b>Razon Social</b>, <b>Usuario</b>, <b>Mail</b>, <b>Teléfono</b>, <b>Mail enviado</b>, <b>Fecha del envio</b>
+          (si no hay encabezados se toman en ese orden). Si un mail ya existe se actualizan sus datos y se suman las etiquetas, no se duplica.
+        </p>
+        <div class="import-result" id="import-result" hidden></div>
+      </div>
+
+      <div class="card">
+        <p class="card-label">Contactos</p>
+        <div class="toolbar">
+          <input type="search" class="input grow" id="filtro-q" placeholder="Buscar por nombre, empresa, mail o teléfono" />
+          <select class="input" id="filtro-etiqueta"><option value="">Todas las etiquetas</option></select>
+          <select class="input" id="filtro-estado">
+            <option value="todos">Todos</option>
+            <option value="nunca">Nunca contactados</option>
+            <option value="contactados">Ya contactados</option>
+            <option value="baja">De baja</option>
+          </select>
+          <button class="btn" id="btnNuevoContacto">+ Nuevo</button>
+          <button class="btn" id="btnExportar">Exportar Excel</button>
+        </div>
+
+        <div class="bulk-bar" id="bulk-bar" hidden>
+          <span id="bulk-count">0 seleccionados</span>
+          <input type="text" class="input" id="bulk-etiqueta" placeholder="Etiqueta" list="lista-etiquetas" />
+          <button class="btn" data-accion="agregar_etiqueta">Agregar etiqueta</button>
+          <button class="btn" data-accion="quitar_etiqueta">Quitar etiqueta</button>
+          <button class="btn" data-accion="baja">Dar de baja</button>
+          <button class="btn" data-accion="alta">Reactivar</button>
+          <button class="btn btn-danger" data-accion="eliminar">Eliminar</button>
+        </div>
+        <datalist id="lista-etiquetas"></datalist>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="check-todos" aria-label="Seleccionar todos" /></th>
+                <th>Razón social</th>
+                <th>Usuario</th>
+                <th>Mail</th>
+                <th>Teléfono</th>
+                <th>Etiquetas</th>
+                <th>Último envío</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tabla-contactos"></tbody>
+          </table>
+          <div class="empty" id="contactos-vacio" hidden>No hay contactos con este filtro. Importá un Excel para empezar.</div>
+        </div>
+
+        <div class="pager">
+          <span id="pager-info"></span>
+          <div class="btn-group">
+            <button class="btn" id="pager-prev">‹ Anterior</button>
+            <button class="btn" id="pager-next">Siguiente ›</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════ NUEVA CAMPAÑA ════════════════════════ -->
+    <section class="tab-panel" id="tab-campana" hidden>
+      <div class="campana-grid">
+
+        <div>
+          <div class="card">
+            <p class="card-label">Mensaje</p>
+            <label class="label" for="campana-asunto">Asunto</label>
+            <input type="text" class="input full" id="campana-asunto" maxlength="200" />
+
+            <div class="label-row">
+              <label class="label" for="campana-cuerpo">Cuerpo</label>
+              <div class="var-buttons">
+                <span class="hint-inline">Insertar:</span>
+                <button class="chip-btn" data-var="{{usuario}}">usuario</button>
+                <button class="chip-btn" data-var="{{razon_social}}">razón social</button>
+                <button class="chip-btn" data-var="{{email}}">mail</button>
+                <button class="chip-btn" data-var="**texto**">negrita</button>
+                <button class="chip-btn" data-var="[Texto del enlace](https://)">enlace</button>
+              </div>
+            </div>
+            <textarea class="input full mono" id="campana-cuerpo" rows="18"></textarea>
+
+            <details class="help">
+              <summary>¿Cómo dar formato?</summary>
+              <ul>
+                <li><code>{{usuario}}</code>, <code>{{razon_social}}</code>, <code>{{email}}</code>, <code>{{telefono}}</code>: se reemplazan por los datos de cada contacto.</li>
+                <li><code>{{usuario|cliente}}</code>: si el contacto no tiene usuario, pone "cliente".</li>
+                <li><code>**texto**</code> → <b>negrita</b></li>
+                <li><code>[Ver catálogo](https://...)</code> → enlace. Las direcciones que empiezan con https:// también se convierten en enlace.</li>
+                <li>Líneas que empiezan con <code>- </code> → lista.</li>
+                <li>Una línea en blanco separa párrafos.</li>
+              </ul>
+            </details>
+          </div>
+
+          <div class="card">
+            <p class="card-label">Destinatarios</p>
+
+            <label class="label">Etiquetas <span class="hint-inline">(sin elegir ninguna = todos los contactos)</span></label>
+            <div class="chips" id="campana-etiquetas"></div>
+            <div class="form-row">
+              <label class="label-inline">
+                Si eligís varias:
+                <select class="input" id="campana-modo">
+                  <option value="alguna">que tengan alguna</option>
+                  <option value="todas">que tengan todas</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label class="label-inline">
+                No reenviar a:
+                <select class="input" id="campana-excluir">
+                  <option value="0">quien ya recibió algún mail</option>
+                  <option value="30">quien recibió uno en los últimos 30 días</option>
+                  <option value="7">quien recibió uno en los últimos 7 días</option>
+                  <option value="">no excluir a nadie</option>
+                </select>
+              </label>
+              <label class="label-inline">
+                Máximo por envío:
+                <input type="number" class="input small" id="campana-limite" min="1" max="500" value="50" />
+              </label>
+            </div>
+
+            <p class="destinatarios-resumen" id="destinatarios-resumen">—</p>
+            <p class="hint">Los contactos dados de baja nunca reciben mails. Primero se envía a los que nunca fueron contactados.</p>
+          </div>
+
+          <div class="card">
+            <p class="card-label">Enviar</p>
+            <div class="actions-row">
+              <input type="email" class="input grow" id="prueba-email" placeholder="tu@email.com" />
+              <button class="btn" id="btnPrueba">Enviar prueba</button>
+            </div>
+            <p class="hint">La prueba usa datos de ejemplo y lleva "[PRUEBA]" en el asunto.</p>
+            <div class="send-row">
+              <button class="btn btn-send big" id="btnEnviarCampana">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+                </svg>
+                Enviar campaña
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-col">
+          <div class="card sticky">
+            <p class="card-label">Vista previa</p>
+            <p class="preview-para" id="preview-para">—</p>
+            <p class="preview-asunto" id="preview-asunto">—</p>
+            <iframe id="preview-frame" class="preview-frame" sandbox title="Vista previa del mail"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════ HISTORIAL ════════════════════════ -->
+    <section class="tab-panel" id="tab-historial" hidden>
+      <div class="card">
+        <p class="card-label">Campañas enviadas</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Fecha</th><th>Asunto</th><th>Enviados</th><th>Errores</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody id="tabla-campanas"></tbody>
+          </table>
+          <div class="empty" id="campanas-vacio" hidden>Todavía no se envió ninguna campaña.</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Modal: contacto ─────────────────────────────────────────────────── -->
+  <div class="modal" id="modal-contacto" hidden>
+    <form class="modal-box" id="form-contacto">
+      <p class="modal-title" id="modal-contacto-titulo">Contacto</p>
+      <label class="label" for="c-razon">Razón social</label>
+      <input class="input full" id="c-razon" />
+      <label class="label" for="c-usuario">Usuario</label>
+      <input class="input full" id="c-usuario" />
+      <label class="label" for="c-email">Mail</label>
+      <input class="input full" id="c-email" type="email" required />
+      <label class="label" for="c-telefono">Teléfono</label>
+      <input class="input full" id="c-telefono" />
+      <label class="label" for="c-etiquetas">Etiquetas (separadas por coma)</label>
+      <input class="input full" id="c-etiquetas" />
+      <label class="label" for="c-notas">Notas</label>
+      <textarea class="input full" id="c-notas" rows="3"></textarea>
+      <label class="check-label"><input type="checkbox" id="c-baja" /> De baja (no recibe mails)</label>
+      <p class="form-error" id="c-error" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Modal: detalle de campaña ───────────────────────────────────────── -->
+  <div class="modal" id="modal-campana" hidden>
+    <div class="modal-box wide">
+      <p class="modal-title" id="detalle-titulo">Campaña</p>
+      <p class="hint" id="detalle-sub"></p>
+      <div class="results-list" id="detalle-envios"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-cerrar>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Overlay de envío ────────────────────────────────────────────────── -->
+  <div id="overlay" class="overlay">
+    <div class="overlay-box">
+      <div class="overlay-spinner"></div>
+      <p class="overlay-title">Enviando correos</p>
+      <p class="overlay-sub" id="overlay-sub">Esto puede tardar unos minutos, no cerrés la ventana</p>
+      <div class="overlay-progress"><div class="overlay-bar" id="overlay-bar"></div></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/vendor/xlsx.full.min.js"></script>
+  <script src="/js/index.js"></script>
+</body>
+</html>
