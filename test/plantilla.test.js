@@ -77,3 +77,32 @@ test('construye filtros parametrizados', () => {
   assert.match(construirFiltro({ excluirDias: 0 }).where, /ultimo_envio IS NULL/);
   assert.equal(construirFiltro({ excluirDias: null }).where, '');
 });
+
+test('imágenes subidas: usan la dirección pública y el ancho', () => {
+  const html = renderCuerpoHtml('![Mochila|280](/img/0123456789abcdef01234567.png)', contacto, { baseUrl: 'https://app.com' });
+  assert.ok(html.includes('<img src="https://app.com/img/0123456789abcdef01234567.png" alt="Mochila" width="280"'));
+});
+
+test('imagen con enlace y dos imágenes en la misma línea', () => {
+  const html = renderCuerpoHtml(
+    '[![A|290](/img/0123456789abcdef01234567.jpg)](https://en3partes.com/a) [![B|290](https://cdn.com/b.png)](https://en3partes.com/b)',
+    contacto
+  );
+  assert.ok(html.includes('<a href="https://en3partes.com/a" target="_blank" rel="noopener"><img src="/img/0123456789abcdef01234567.jpg" alt="A" width="290"'));
+  assert.ok(html.includes('<a href="https://en3partes.com/b" target="_blank" rel="noopener"><img src="https://cdn.com/b.png" alt="B" width="290"'));
+  assert.equal((html.match(/<p>/g) || []).length, 1);
+});
+
+test('imágenes: no se aceptan rutas ni esquemas raros y el texto alternativo se escapa', () => {
+  assert.ok(!renderCuerpoHtml('![x](javascript:alert(1))', contacto).includes('<img'));
+  assert.ok(!renderCuerpoHtml('![x](/etc/passwd)', contacto).includes('<img'));
+  const html = renderCuerpoHtml('![" onerror="alert(1)](https://a.com/i.png)', contacto);
+  assert.ok(html.includes('alt="&quot; onerror=&quot;alert(1)"'));
+});
+
+test('imágenes en la versión de texto', () => {
+  assert.equal(
+    renderCuerpoTexto('[![Mochila|280](/img/0123456789abcdef01234567.png)](https://a.com/m)\n\n![Logo](https://a.com/l.png)', contacto),
+    'Mochila: https://a.com/m\n\n[Logo]'
+  );
+});

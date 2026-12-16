@@ -6,6 +6,8 @@
 //   **texto**                                              negrita
 //   [texto](https://...)                                   enlace
 //   https://...                                            enlace automático
+//   ![Descripción|300](/img/abc.png)                       imagen (300 = ancho en px, opcional)
+//   [![Descripción|300](/img/abc.png)](https://...)        imagen que lleva a un enlace
 //   - item                                                 lista (líneas seguidas que empiezan con "- ")
 //   línea en blanco                                        nuevo párrafo
 
@@ -17,6 +19,9 @@ export const VARIABLES = {
 };
 
 const RE_VARIABLE = /\{\{\s*([a-zA-Z_]+)\s*(?:\|([^}]*))?\}\}/g;
+const URL_IMAGEN = String.raw`(?:https?:\/\/[^\s)]+|\/img\/[a-f0-9]{24}\.(?:png|jpg|gif|webp))`;
+const RE_IMAGEN_ENLAZADA = new RegExp(String.raw`\[!\[([^\]\n]*)\]\((${URL_IMAGEN})\)\]\((https?:\/\/[^\s)]+)\)`, 'g');
+const RE_IMAGEN = new RegExp(String.raw`!\[([^\]\n]*)\]\((${URL_IMAGEN})\)`, 'g');
 const RE_ENLACE_MD = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const RE_URL = /\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g;
 
@@ -68,8 +73,27 @@ function crearReservas() {
   };
 }
 
-function formatoEnLinea(texto, reservas) {
+// "Descripción|300" → { alt: 'Descripción', ancho: 300 }
+function leerAlt(alt) {
+  const m = /^(.*?)\s*\|\s*(\d{1,4})\s*$/.exec(alt);
+  if (!m) return { alt: alt.trim(), ancho: null };
+  const ancho = Math.min(Number(m[2]), 1200);
+  return { alt: m[1].trim(), ancho: ancho > 0 ? ancho : null };
+}
+
+function htmlImagen(altCrudo, src, baseUrl) {
+  const { alt, ancho } = leerAlt(altCrudo);
+  const url = src.startsWith('/') && baseUrl ? baseUrl + src : src;
+  const atributoAncho = ancho ? ` width="${ancho}"` : '';
+  return `<img src="${url}" alt="${alt}"${atributoAncho} style="max-width:100%;height:auto;border:0;vertical-align:top;">`;
+}
+
+function formatoEnLinea(texto, reservas, opciones) {
   let html = texto;
+  html = html.replace(RE_IMAGEN_ENLAZADA, (_, alt, src, enlace) =>
+    reservas.guardar(`<a href="${enlace}" target="_blank" rel="noopener">${htmlImagen(alt, src, opciones.baseUrl)}</a>`)
+  );
+  html = html.replace(RE_IMAGEN, (_, alt, src) => reservas.guardar(htmlImagen(alt, src, opciones.baseUrl)));
   html = html.replace(RE_ENLACE_MD, (_, etiqueta, url) =>
     reservas.guardar(`<a href="${url}" target="_blank" rel="noopener">${etiqueta}</a>`)
   );
@@ -80,7 +104,7 @@ function formatoEnLinea(texto, reservas) {
   return html;
 }
 
-export function renderCuerpoHtml(cuerpo, contacto) {
+export function renderCuerpoHtml(cuerpo, contacto, opciones = {}) {
   const reservas = crearReservas();
   const conVariables = reemplazarVariables(String(cuerpo ?? '').replace(/\r\n?/g, '\n'), contacto, (v) =>
     reservas.guardar(escaparHtml(v))
@@ -97,10 +121,10 @@ export function renderCuerpoHtml(cuerpo, contacto) {
       const lineas = bloque.split('\n');
       const esLista = lineas.every((l) => /^\s*[-•]\s+/.test(l));
       if (esLista) {
-        const items = lineas.map((l) => `<li>${formatoEnLinea(l.replace(/^\s*[-•]\s+/, ''), reservas)}</li>`);
+        const items = lineas.map((l) => `<li>${formatoEnLinea(l.replace(/^\s*[-•]\s+/, ''), reservas, opciones)}</li>`);
         return `<ul>${items.join('')}</ul>`;
       }
-      return `<p>${lineas.map((l) => formatoEnLinea(l, reservas)).join('<br>')}</p>`;
+      return `<p>${lineas.map((l) => formatoEnLinea(l, reservas, opciones)).join('<br>')}</p>`;
     })
     .join('\n');
 
@@ -109,8 +133,11 @@ export function renderCuerpoHtml(cuerpo, contacto) {
 
 export function renderCuerpoTexto(cuerpo, contacto) {
   return reemplazarVariables(String(cuerpo ?? '').replace(/\r\n?/g, '\n'), contacto)
+    .replace(RE_IMAGEN_ENLAZADA, (_, alt, src, enlace) => `${leerAlt(alt).alt || 'Ver'}: ${enlace}`)
+    .replace(RE_IMAGEN, (_, alt) => (leerAlt(alt).alt ? `[${leerAlt(alt).alt}]` : ''))
     .replace(RE_ENLACE_MD, '$1: $2')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -126,10 +153,12 @@ ${contenido}
 </html>`;
 }
 
-export function renderMail({ asunto, cuerpo }, contacto) {
+// opciones.baseUrl: dirección pública del sitio, para que las imágenes subidas
+// (/img/...) se vean desde el cliente de mail del destinatario.
+export function renderMail({ asunto, cuerpo }, contacto, opciones = {}) {
   return {
     asunto: renderAsunto(asunto, contacto),
-    html: envolverHtml(renderCuerpoHtml(cuerpo, contacto)),
+    html: envolverHtml(renderCuerpoHtml(cuerpo, contacto, opciones)),
     texto: renderCuerpoTexto(cuerpo, contacto),
   };
 }
