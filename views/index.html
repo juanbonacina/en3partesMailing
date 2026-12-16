@@ -158,6 +158,8 @@
                 <button class="chip-btn" data-var="{{email}}">mail</button>
                 <button class="chip-btn" data-var="**texto**">negrita</button>
                 <button class="chip-btn" data-var="[Texto del enlace](https://)">enlace</button>
+                <button class="chip-btn" id="btnImagen" type="button">imagen</button>
+                <input type="file" id="imagenInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
               </div>
             </div>
             <textarea class="input full mono" id="campana-cuerpo" rows="18"></textarea>
@@ -170,6 +172,9 @@
                 <li><code>**texto**</code> → <b>negrita</b></li>
                 <li><code>[Ver catálogo](https://...)</code> → enlace. Las direcciones que empiezan con https:// también se convierten en enlace.</li>
                 <li>Líneas que empiezan con <code>- </code> → lista.</li>
+                <li>Con el botón <b>imagen</b> subís una foto. Queda así: <code>![Descripción|600](/img/...)</code>, donde 600 es el ancho en píxeles (el mail mide 600).</li>
+                <li>Imagen con enlace: <code>[![Descripción|600](/img/...)](https://...)</code>. Al tocar la imagen se abre el enlace.</li>
+                <li>Dos o más imágenes en la <b>misma línea</b> se muestran una al lado de la otra si entran (por ejemplo, dos de 280). Sirve para armar una grilla de productos, cada uno con su enlace.</li>
                 <li>Una línea en blanco separa párrafos.</li>
               </ul>
             </details>
@@ -233,7 +238,9 @@
             <p class="card-label">Vista previa</p>
             <p class="preview-para" id="preview-para">—</p>
             <p class="preview-asunto" id="preview-asunto">—</p>
-            <iframe id="preview-frame" class="preview-frame" sandbox title="Vista previa del mail"></iframe>
+            <div class="preview-frame-wrap" id="preview-wrap">
+              <iframe id="preview-frame" class="preview-frame" sandbox title="Vista previa del mail"></iframe>
+            </div>
           </div>
         </div>
       </div>
@@ -278,6 +285,26 @@
       <div class="modal-actions">
         <button type="button" class="btn" data-cerrar>Cancelar</button>
         <button type="submit" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Modal: imagen ───────────────────────────────────────────────────── -->
+  <div class="modal" id="modal-imagen" hidden>
+    <form class="modal-box" id="form-imagen">
+      <p class="modal-title">Insertar imagen</p>
+      <img id="img-vista" class="img-vista" alt="" />
+      <label class="label" for="img-alt">Descripción (se muestra si el mail bloquea imágenes)</label>
+      <input class="input full" id="img-alt" maxlength="120" />
+      <label class="label" for="img-enlace">Enlace al hacer clic (opcional)</label>
+      <input class="input full" id="img-enlace" type="url" placeholder="https://en3partes.com/..." />
+      <label class="label" for="img-ancho">Ancho en el mail (px)</label>
+      <input class="input small" id="img-ancho" type="number" min="20" max="1200" />
+      <p class="hint">El mail mide 600 px de ancho. Para poner dos imágenes lado a lado usá 280 en cada una y dejalas en la misma línea.</p>
+      <p class="form-error" id="img-error" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-cerrar>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Insertar</button>
       </div>
     </form>
   </div>

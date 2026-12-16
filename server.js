@@ -13,6 +13,7 @@ import { mailConfigurado } from './src/mailer.js';
 import authRoutes from './routes/auth.js';
 import contactosRoutes from './routes/contactos.js';
 import campanasRoutes from './routes/campanas.js';
+import imagenesRoutes from './routes/imagenes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const enProduccion = process.env.NODE_ENV === 'production';
@@ -86,6 +87,8 @@ app.use('/vendor', express.static(path.join(__dirname, 'node_modules/xlsx/dist')
 
 // ── Rutas ─────────────────────────────────────────────────────────────────────
 app.use(authRoutes);
+// Imágenes: la subida exige sesión; /img/... es público para que se vean en los mails.
+app.use(imagenesRoutes);
 
 // El panel solo se sirve con sesión iniciada (ya no está dentro de /public).
 const panel = path.join(__dirname, 'views/index.html');

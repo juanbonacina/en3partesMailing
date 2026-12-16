@@ -62,6 +62,17 @@ CREATE TABLE IF NOT EXISTS envios (
   enviado_en   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS envios_campana_idx ON envios (campana_id);
+
+CREATE TABLE IF NOT EXISTS imagenes (
+  id         TEXT PRIMARY KEY,
+  nombre     TEXT NOT NULL DEFAULT '',
+  tipo       TEXT NOT NULL,
+  ancho      INTEGER,
+  datos      BYTEA NOT NULL,
+  tamano     INTEGER NOT NULL,
+  creado_por TEXT NOT NULL DEFAULT '',
+  creado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 export async function inicializarDB() {

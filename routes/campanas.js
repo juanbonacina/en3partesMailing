@@ -49,6 +49,12 @@ function leerLimite(body) {
   return Math.min(n, LIMITE_MAXIMO);
 }
 
+// Dirección pública del sitio (para las imágenes subidas). PUBLIC_URL tiene prioridad.
+function urlPublica(req) {
+  const configurada = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  return configurada || `${req.protocol}://${req.get('host')}`;
+}
+
 async function buscarDestinatarios(filtro, limite) {
   const { where, params } = construirFiltro({ ...filtro, soloActivos: true });
   const total = (await query(`SELECT count(*)::int AS n FROM contactos ${where}`, params)).rows[0].n;
@@ -64,7 +70,7 @@ async function buscarDestinatarios(filtro, limite) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function procesarCampana(campana, contactos) {
+async function procesarCampana(campana, contactos, baseUrl) {
   campanaEnCurso = campana.id;
   try {
     for (let i = 0; i < contactos.length; i += TAMANO_TANDA) {
@@ -72,7 +78,7 @@ async function procesarCampana(campana, contactos) {
 
       await Promise.all(
         tanda.map(async (contacto) => {
-          const mail = renderMail(campana, contacto);
+          const mail = renderMail(campana, contacto, { baseUrl });
           try {
             await enviarMail({ para: contacto.email, ...mail });
             await query(
@@ -158,7 +164,7 @@ router.post('/api/campanas/prueba', limitePruebas, async (req, res) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para)) return res.status(400).json({ message: 'Email de prueba inválido' });
   if (!mailConfigurado) return res.status(503).json({ message: 'El envío de mails no está configurado en el servidor' });
 
-  const mail = renderMail(plantilla, CONTACTO_EJEMPLO);
+  const mail = renderMail(plantilla, CONTACTO_EJEMPLO, { baseUrl: urlPublica(req) });
   await enviarMail({ para, ...mail, asunto: `[PRUEBA] ${mail.asunto}` });
   res.json({ ok: true });
 });
@@ -196,7 +202,7 @@ router.post('/api/campanas', async (req, res) => {
   }
 
   // Se procesa en segundo plano; el panel consulta el progreso.
-  procesarCampana(campana, contactos);
+  procesarCampana(campana, contactos, urlPublica(req));
   res.status(202).json({ id: campana.id, total: campana.total });
 });
 

@@ -507,6 +507,17 @@ const actualizarPreview = debounce(async () => {
   }
 }, 350);
 
+// Escala la vista previa para que el mail (632 px) entre en la columna sin cambiar su diseño.
+const ANCHO_MAIL = 632;
+function ajustarEscalaPreview() {
+  const wrap = $('preview-wrap');
+  const escala = Math.min(1, wrap.clientWidth / ANCHO_MAIL) || 1;
+  const frame = $('preview-frame');
+  frame.style.transform = `scale(${escala})`;
+  frame.style.height = `${wrap.clientHeight / escala}px`;
+}
+new ResizeObserver(ajustarEscalaPreview).observe($('preview-wrap'));
+
 function guardarBorrador() {
   const { asunto, cuerpo } = datosCampana();
   localStorage.setItem(BORRADOR, JSON.stringify({ asunto, cuerpo }));
@@ -556,6 +567,122 @@ document.querySelectorAll('[data-var]').forEach((boton) =>
     actualizarPreview();
   })
 );
+
+// ── Imágenes ─────────────────────────────────────────────────────────────────
+const ANCHO_MAXIMO_IMAGEN = 1200; // se achica antes de subir (el mail mide 600, x2 para pantallas retina)
+let imagenSubida = null;
+let cursorCuerpo = 0;
+
+// Achica fotos grandes en el navegador para que los mails pesen poco. Los GIF se suben tal cual (pueden ser animados).
+async function prepararImagen(archivo) {
+  const bitmap = await createImageBitmap(archivo);
+  const { width, height } = bitmap;
+  if (archivo.type === 'image/gif') {
+    bitmap.close?.();
+    return { blob: archivo, ancho: width };
+  }
+  const escala = Math.min(1, ANCHO_MAXIMO_IMAGEN / width);
+  if (escala === 1 && archivo.size <= 400 * 1024) {
+    bitmap.close?.();
+    return { blob: archivo, ancho: width };
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width * escala);
+  canvas.height = Math.round(height * escala);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+
+  // Si tiene partes transparentes se mantiene PNG; si no, JPG pesa mucho menos.
+  const pixeles = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let transparente = false;
+  for (let i = 3; i < pixeles.length; i += 16) {
+    if (pixeles[i] < 250) {
+      transparente = true;
+      break;
+    }
+  }
+  let tipo = 'image/png';
+  if (!transparente) {
+    tipo = 'image/jpeg';
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const blob = await new Promise((r) => canvas.toBlob(r, tipo, 0.85));
+  // Si no se achicó y el original pesa menos, se usa el original.
+  if (escala === 1 && archivo.size <= blob.size) return { blob: archivo, ancho: width };
+  return { blob, ancho: canvas.width };
+}
+
+$('btnImagen').addEventListener('click', () => {
+  cursorCuerpo = $('campana-cuerpo').selectionStart;
+  $('imagenInput').click();
+});
+
+$('imagenInput').addEventListener('change', async (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (!archivo) return;
+  const boton = $('btnImagen');
+  boton.disabled = true;
+  boton.textContent = 'subiendo…';
+  try {
+    const { blob, ancho } = await prepararImagen(archivo);
+    const res = await fetch('/api/imagenes', {
+      method: 'POST',
+      headers: { 'Content-Type': blob.type, 'X-Nombre': encodeURIComponent(archivo.name), 'X-Ancho': String(ancho) },
+      body: blob,
+    });
+    if (res.status === 401) return (window.location.href = '/login');
+    const datos = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(res.status === 413 ? 'La imagen pesa demasiado (máximo 2,5 MB)' : datos.message || 'No se pudo subir la imagen');
+    }
+
+    imagenSubida = datos;
+    $('img-vista').src = datos.url;
+    $('img-alt').value = archivo.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 120);
+    $('img-enlace').value = '';
+    $('img-ancho').value = Math.min(ancho, 600);
+    $('img-error').hidden = true;
+    $('modal-imagen').hidden = false;
+    $('img-alt').focus();
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    boton.disabled = false;
+    boton.textContent = 'imagen';
+  }
+});
+
+$('form-imagen').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const alt = $('img-alt').value.replace(/[\[\]|\n]/g, ' ').trim();
+  const enlace = $('img-enlace').value.trim();
+  const ancho = parseInt($('img-ancho').value, 10);
+  if (enlace && !/^https?:\/\/\S+$/.test(enlace)) {
+    $('img-error').textContent = 'El enlace tiene que empezar con https://';
+    $('img-error').hidden = false;
+    return;
+  }
+  const descripcion = ancho > 0 ? `${alt}|${Math.min(ancho, 1200)}` : alt;
+  const imagen = `![${descripcion}](${imagenSubida.url})`;
+  // Los paréntesis cortarían el enlace dentro de la sintaxis: se codifican.
+  const enlaceSeguro = enlace.replace(/\(/g, '%28').replace(/\)/g, '%29');
+  const insertar = enlace ? `[${imagen}](${enlaceSeguro})` : imagen;
+
+  const area = $('campana-cuerpo');
+  const antes = area.value.slice(0, cursorCuerpo);
+  // Detrás de un espacio no se agrega salto: así dos imágenes pueden quedar en la misma línea.
+  const separador = antes === '' || /\s$/.test(antes) ? '' : '\n';
+  area.setRangeText(`${separador}${insertar}\n`, cursorCuerpo, cursorCuerpo, 'end');
+  $('modal-imagen').hidden = true;
+  area.focus();
+  guardarBorrador();
+  actualizarPreview();
+});
 
 $('btnPrueba').addEventListener('click', async () => {
   const { asunto, cuerpo } = datosCampana();
